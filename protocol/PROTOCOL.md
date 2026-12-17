@@ -1,4 +1,4 @@
-# LIN protocol reference
+# freertos-linux-iot-gateway protocol reference
 
 Three links, one shared header (`lin_proto.h`) for the two binary ones.
 

@@ -6,7 +6,7 @@
 ################################################################################
 
 TELEMETRYD_VERSION = 1.0
-TELEMETRYD_SITE = $(BR2_EXTERNAL_LIN_PATH)/src/telemetryd
+TELEMETRYD_SITE = $(BR2_EXTERNAL_FREERTOS_LINUX_IOT_GATEWAY_PATH)/src/telemetryd
 TELEMETRYD_SITE_METHOD = local
 TELEMETRYD_LICENSE = MIT
 TELEMETRYD_DEPENDENCIES = mosquitto sqlite

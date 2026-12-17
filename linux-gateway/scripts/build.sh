@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the LIN gateway Linux image with Buildroot. Run inside WSL2 (Ubuntu):
+# Build the freertos-linux-iot-gateway Linux image with Buildroot. Run inside WSL2 (Ubuntu):
 #
-#     bash /mnt/d/Projects/lin/linux-gateway/scripts/build.sh
+#     bash /mnt/d/Projects/freertos-linux-iot-gateway/linux-gateway/scripts/build.sh
 #
 # First build downloads ~400 MB of sources and takes 30-60 minutes.
 # Later builds only rebuild what changed (a few minutes).
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"         # linux-gateway/ (on the Windows drive)
-WORK="${LIN_WORK:-$HOME/lin-build}"               # build on the Linux filesystem: much faster
+WORK="${GATEWAY_BUILD_DIR:-$HOME/freertos-linux-iot-gateway-build}"               # build on the Linux filesystem: much faster
 BR_BRANCH="${BR_BRANCH:-2025.02.x}"               # Buildroot long-term-support branch
 
 # Buildroot refuses a PATH containing spaces, which WSL adds from Windows.
@@ -46,10 +46,10 @@ fi
 rsync -a --delete --exclude images "$HERE/" "$WORK/external/"
 
 cd "$WORK/buildroot"
-if [ ! -f "$WORK/output/.config" ] || [ "$HERE/configs/lin_fragment.config" -nt "$WORK/output/.config" ]; then
-    echo ">>> configuring: qemu_aarch64_virt_defconfig + configs/lin_fragment.config"
+if [ ! -f "$WORK/output/.config" ] || [ "$HERE/configs/freertos-linux-iot-gateway.config" -nt "$WORK/output/.config" ]; then
+    echo ">>> configuring: qemu_aarch64_virt_defconfig + configs/freertos-linux-iot-gateway.config"
     make O="$WORK/output" BR2_EXTERNAL="$WORK/external" qemu_aarch64_virt_defconfig
-    support/kconfig/merge_config.sh -m -O "$WORK/output" "$WORK/output/.config" "$WORK/external/configs/lin_fragment.config"
+    support/kconfig/merge_config.sh -m -O "$WORK/output" "$WORK/output/.config" "$WORK/external/configs/freertos-linux-iot-gateway.config"
     make O="$WORK/output" olddefconfig
 fi
 
@@ -63,4 +63,4 @@ mkdir -p "$HERE/images"
 cp "$WORK/output/images/Image" "$WORK/output/images/rootfs.ext4" "$HERE/images/"
 echo
 echo ">>> done: $HERE/images/{Image,rootfs.ext4}"
-echo ">>> start it from Windows PowerShell:  D:\\Projects\\lin\\linux-gateway\\scripts\\run-qemu.ps1"
+echo ">>> start it from Windows PowerShell:  D:\\Projects\\freertos-linux-iot-gateway\\linux-gateway\\scripts\\run-qemu.ps1"

@@ -1,1 +1,1 @@
-source "$BR2_EXTERNAL_LIN_PATH/package/telemetryd/Config.in"
+source "$BR2_EXTERNAL_FREERTOS_LINUX_IOT_GATEWAY_PATH/package/telemetryd/Config.in"

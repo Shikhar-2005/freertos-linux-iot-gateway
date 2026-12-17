@@ -1,6 +1,6 @@
 #!/bin/sh
 # Start/stop the dashboard web server (busybox httpd, port 80, CGI in /var/www/cgi-bin).
-PIDFILE=/var/run/lin-httpd.pid
+PIDFILE=/var/run/dashboard-httpd.pid
 
 case "$1" in
 start)

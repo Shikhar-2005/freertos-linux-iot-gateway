@@ -53,6 +53,8 @@ linux-gateway/   Buildroot external tree: telemetryd, web dashboard, init script
 esp32.ps1        helper to build/flash/monitor the ESP32 projects
 ```
 
+The `lin_` code prefix and the `lin/...` MQTT topics come from the project's original working name ("lin"). I kept them when I renamed the repo so the firmware on my boards didn't need reflashing.
+
 ## Building and running
 
 ### STM32 hub
@@ -93,10 +95,10 @@ python -m esptool --chip esp32 -p COM19 -b 115200 --connect-attempts 0 --no-stub
 Built with Buildroot 2025.02 LTS inside WSL2. The first build takes 30–60 minutes; after that it's a few minutes.
 
 ```powershell
-wsl -d Ubuntu -- bash /mnt/d/Projects/lin/linux-gateway/scripts/build.sh
+wsl -d Ubuntu -- bash /mnt/d/Projects/freertos-linux-iot-gateway/linux-gateway/scripts/build.sh
 ```
 
-The script layers my options (`configs/lin_fragment.config`) on top of Buildroot's `qemu_aarch64_virt_defconfig`. That means I don't maintain a full defconfig, and kernel and toolchain upgrades come for free.
+The script layers my options (`configs/freertos-linux-iot-gateway.config`) on top of Buildroot's `qemu_aarch64_virt_defconfig`. That means I don't maintain a full defconfig, and kernel and toolchain upgrades come for free.
 
 Run it with QEMU for Windows (`winget install SoftwareFreedomConservancy.QEMU`):
 
@@ -137,7 +139,7 @@ Doing it one piece at a time saved me a lot of debugging:
 
 **Remote:** ESP-NOW only works if both radios are on the same channel, and the bridge's channel is chosen by the router. So the bridge broadcasts a beacon every second, and the remote hops channels until it hears one.
 
-**Gateway:** `telemetryd` subscribes to `lin/#` and stores telemetry and events in SQLite (WAL mode, last hour kept). It also rewrites `/tmp/lin/latest.json` atomically ten times a second. The dashboard is plain JS and canvas, served by BusyBox httpd with three small CGI scripts. The command CGI whitelists every parameter before anything gets near `mosquitto_pub`.
+**Gateway:** `telemetryd` subscribes to `lin/#` and stores telemetry and events in SQLite (WAL mode, last hour kept). It also rewrites `/tmp/freertos-linux-iot-gateway/latest.json` atomically ten times a second. The dashboard is plain JS and canvas, served by BusyBox httpd with three small CGI scripts. The command CGI whitelists every parameter before anything gets near `mosquitto_pub`.
 
 ## Things that bit me
 

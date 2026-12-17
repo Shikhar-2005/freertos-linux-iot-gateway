@@ -1,2 +1,2 @@
-name: LIN
-desc: LIN project - embedded Linux gateway for the STM32 + ESP32 telemetry system
+name: FREERTOS_LINUX_IOT_GATEWAY
+desc: freertos-linux-iot-gateway project - embedded Linux gateway for the STM32 + ESP32 telemetry system

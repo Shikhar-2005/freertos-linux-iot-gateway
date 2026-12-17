@@ -4,7 +4,7 @@
 # line endings even if they were edited on Windows.
 set -e
 TARGET="$1"
-for f in "$TARGET"/etc/init.d/S*lin* "$TARGET"/var/www/cgi-bin/*; do
+for f in "$TARGET"/etc/init.d/S* "$TARGET"/var/www/cgi-bin/*; do
     [ -f "$f" ] || continue
     sed -i 's/\r$//' "$f"
     chmod 0755 "$f"

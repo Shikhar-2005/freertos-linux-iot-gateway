@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start/stop the LIN telemetry daemon (after the network and mosquitto).
+# Start/stop the freertos-linux-iot-gateway telemetry daemon (after the network and mosquitto).
 DAEMON=/usr/bin/telemetryd
 PIDFILE=/var/run/telemetryd.pid
 

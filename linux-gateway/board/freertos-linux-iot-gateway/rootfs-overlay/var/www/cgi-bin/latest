@@ -4,4 +4,4 @@
 printf "Content-Type: application/json\r\n"
 printf "Cache-Control: no-store\r\n"
 printf "\r\n"
-cat /tmp/lin/latest.json 2>/dev/null || echo '{"telemetry":null,"bridge":null,"events":[],"gateway":null}'
+cat /tmp/freertos-linux-iot-gateway/latest.json 2>/dev/null || echo '{"telemetry":null,"bridge":null,"events":[],"gateway":null}'

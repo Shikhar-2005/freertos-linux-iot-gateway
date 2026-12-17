@@ -1,6 +1,6 @@
-# run-qemu.ps1 - boot the LIN gateway Linux image in QEMU on Windows.
+# run-qemu.ps1 - boot the freertos-linux-iot-gateway Linux image in QEMU on Windows.
 #
-#   D:\Projects\lin\linux-gateway\scripts\run-qemu.ps1
+#   D:\Projects\freertos-linux-iot-gateway\linux-gateway\scripts\run-qemu.ps1
 #
 # Needs QEMU for Windows:   winget install SoftwareFreedomConservancy.QEMU
 # Needs the image built by scripts/build.sh (in WSL) in linux-gateway\images\.
@@ -19,7 +19,11 @@ foreach ($f in "Image", "rootfs.ext4") {
 }
 
 $qemu = (Get-Command qemu-system-aarch64.exe -ErrorAction SilentlyContinue).Source
-if (-not $qemu) { $qemu = "C:\Program Files\qemu\qemu-system-aarch64.exe" }
+if (-not $qemu) {
+    # default install folders: D:\Tools\qemu (installed with winget --location) or Program Files
+    $qemu = @("D:\Tools\qemu\qemu-system-aarch64.exe", "$env:ProgramFiles\qemu\qemu-system-aarch64.exe") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
 if (-not (Test-Path $qemu)) { throw "QEMU not found. Install it with: winget install SoftwareFreedomConservancy.QEMU" }
 
 & $qemu -M virt -cpu cortex-a53 -smp 2 -m 512 -nographic `

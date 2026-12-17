@@ -2,8 +2,8 @@
  * telemetryd - the gateway daemon.
  *
  * Subscribes to every "lin/..." MQTT topic on the local Mosquitto broker and:
- *   - stores hub telemetry and all events in SQLite (/var/lib/lin/telemetry.db)
- *   - keeps /tmp/lin/latest.json up to date for the web dashboard's CGI scripts
+ *   - stores hub telemetry and all events in SQLite (/var/lib/freertos-linux-iot-gateway/telemetry.db)
+ *   - keeps /tmp/freertos-linux-iot-gateway/latest.json up to date for the web dashboard's CGI scripts
  *   - deletes telemetry older than one hour so the disk never fills up
  *
  * Embedded-Linux ideas shown here: a long-running daemon started by an init
@@ -34,8 +34,8 @@
 
 static const char *g_host = "127.0.0.1";
 static int         g_port = 1883;
-static const char *g_db_path = "/var/lib/lin/telemetry.db";
-static const char *g_state_dir = "/tmp/lin";
+static const char *g_db_path = "/var/lib/freertos-linux-iot-gateway/telemetry.db";
+static const char *g_state_dir = "/tmp/freertos-linux-iot-gateway";
 static int         g_foreground;
 
 static volatile sig_atomic_t g_stop;
