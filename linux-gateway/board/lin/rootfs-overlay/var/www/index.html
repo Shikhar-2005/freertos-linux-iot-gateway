@@ -37,9 +37,23 @@
   #log li { padding: 4px 0; border-bottom: 1px solid var(--line); }
   #log .t { color: var(--dim); margin-right: 8px; }
   #log .src { color: var(--accent); margin-right: 8px; }
-  #msg { color: var(--dim); font-size: 12px; min-height: 1.4em; }
   .tiltwrap { display: flex; gap: 16px; align-items: center; }
   .tiltwrap canvas { width: 180px; height: 180px; flex: none; }
+  #toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 10; width: 340px; max-width: calc(100vw - 40px); }
+  .toast { position: relative; overflow: hidden; background: #202b3b; border: 1px solid var(--line); border-left: 4px solid var(--ok);
+           border-radius: 8px; padding: 10px 12px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); animation: tin .18s ease-out; }
+  .toast.err { border-left-color: #e5534b; }
+  .toast.info { border-left-color: var(--z); }
+  .toast.out { animation: tout .25s ease-in forwards; }
+  .toast .ttl { font-weight: 600; margin-right: 22px; }
+  .toast .sub { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .toast .acts { display: flex; gap: 8px; margin-top: 8px; }
+  .toast .acts button { padding: 3px 10px; font-size: 12px; }
+  .toast .acts button.undo { border-color: var(--accent); color: var(--accent); }
+  .toast .x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: var(--dim); padding: 2px 6px; font-size: 16px; line-height: 1; }
+  .toast .bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); opacity: .7; width: 100%; }
+  @keyframes tin { from { transform: translateY(12px); opacity: 0; } }
+  @keyframes tout { to { transform: translateX(30px); opacity: 0; } }
 </style>
 </head>
 <body>
@@ -80,7 +94,6 @@
       <span style="color:var(--dim)">Hz</span>
     </div>
     <div class="row"><label>Gyroscope</label><button id="zero">Zero angles</button></div>
-    <div id="msg"></div>
   </section>
 
   <section>
@@ -122,6 +135,7 @@
     </div>
   </section>
 </main>
+<div id="toasts" aria-live="polite"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -215,6 +229,7 @@ async function poll() {
     pill("p-remote", b && b.online && b.remote);
     $("p-rssi").textContent = b && b.online ? `Wi-Fi ${b.rssi} dBm · ch ${b.channel}` : "Wi-Fi —";
 
+    hub = hubFresh ? t : null;
     if (t && hubFresh && t.seq !== lastSeq) {
       lastSeq = t.seq;
       push(t);
@@ -244,18 +259,131 @@ async function poll() {
   setTimeout(poll, 120);
 }
 
+// ---- pop-up notifications -------------------------------------------------
+// toast({title, sub, kind, undo}) shows a card bottom-right that fades out after
+// TOAST_MS (paused while the mouse is over it). If `undo` is given, the card gets
+// an Undo button that runs it.
+const TOAST_MS = 6000;
+function toast({ title, sub = "", kind = "ok", undo = null }) {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  const ttl = document.createElement("div"); ttl.className = "ttl"; ttl.textContent = title; el.append(ttl);
+  if (sub) { const s = document.createElement("div"); s.className = "sub"; s.textContent = sub; el.append(s); }
+  const x = document.createElement("button"); x.className = "x"; x.title = "Dismiss"; x.textContent = "×"; el.append(x);
+  if (undo) {
+    const acts = document.createElement("div"); acts.className = "acts";
+    const u = document.createElement("button"); u.className = "undo"; u.textContent = "Undo";
+    const k = document.createElement("button"); k.textContent = "Keep";
+    u.onclick = () => { close(); undo(); };
+    k.onclick = close;
+    acts.append(u, k); el.append(acts);
+  }
+  const bar = document.createElement("div"); bar.className = "bar"; el.append(bar);
+  x.onclick = close;
+  $("toasts").append(el);
+  while ($("toasts").children.length > 4) $("toasts").firstElementChild.remove();
+
+  // countdown bar; hovering pauses it so there is time to read and decide
+  let left = TOAST_MS, last = performance.now(), paused = false, done = false;
+  el.onmouseenter = () => paused = true;
+  el.onmouseleave = () => { paused = false; last = performance.now(); };
+  (function tick(now) {
+    if (done) return;
+    if (!paused) { left -= now - last; }
+    last = now;
+    bar.style.width = Math.max(0, left / TOAST_MS * 100) + "%";
+    if (left <= 0) return close();
+    requestAnimationFrame(tick);
+  })(last);
+  function close() {
+    if (done) return; done = true;
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 250);
+  }
+}
+
+// ---- commands ---------------------------------------------------------------
+let hub = null;                       // latest fresh telemetry, used to know what "before" was
+const onOff = v => v ? "on" : "off";
+
 async function send(params) {
   const q = new URLSearchParams(params).toString();
   try {
     const r = await (await fetch("/cgi-bin/cmd?" + q, { cache: "no-store" })).json();
-    $("msg").textContent = r.ok ? "sent " + JSON.stringify(r.sent) : "error: " + r.error;
-  } catch (e) { $("msg").textContent = "gateway not reachable"; }
+    if (!r.ok) toast({ title: "Command rejected", sub: r.error, kind: "err" });
+    return !!r.ok;
+  } catch (e) {
+    toast({ title: "Gateway not reachable", sub: "The command was not sent.", kind: "err" });
+    return false;
+  }
 }
 
-document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => send({ cmd: "mode", value: b.dataset.mode }));
-document.querySelectorAll("[data-led]").forEach(b => b.onclick = () => send({ cmd: "led", led: b.dataset.led, state: b.dataset.state }));
-$("rate").onchange = e => send({ cmd: "rate", value: e.target.value });
-$("zero").onclick = () => send({ cmd: "zero" });
+// Runs a command and pops up what changed. `describe` gets the hub state from
+// just before the click and returns { title, sub, undo } where undo is the
+// command that puts things back (or null when there is nothing to revert).
+async function act(params, describe) {
+  const before = hub ? { ...hub } : null;
+  if (!(await send(params))) return;
+  const d = describe(before);
+  if (!before) d.sub = (d.sub ? d.sub + " " : "") + "(Hub is offline, so the command will only apply once it's back.)";
+  toast({
+    title: d.title, sub: d.sub, kind: before ? "ok" : "info",
+    undo: d.undo && (async () => {
+      if (await send(d.undo)) toast({ title: "Reverted", sub: d.undoText, kind: "info" });
+    }),
+  });
+}
+
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  const to = +b.dataset.mode;
+  act({ cmd: "mode", value: to }, before => {
+    const from = before ? before.mode : null;
+    if (from === to) return { title: `LCD already on ${MODES[to]}`, sub: "Nothing changed." };
+    return {
+      title: `LCD screen → ${MODES[to]}`,
+      sub: from == null ? "" : `Was ${MODES[from]}.`,
+      undo: from == null ? null : { cmd: "mode", value: from },
+      undoText: from == null ? "" : `LCD back to ${MODES[from]}.`,
+    };
+  });
+});
+
+document.querySelectorAll("[data-led]").forEach(b => b.onclick = () => {
+  const led = +b.dataset.led, state = b.dataset.state, name = led ? "Red LED" : "Green LED";
+  act({ cmd: "led", led, state }, before => {
+    const was = before ? !!(before.led & (1 << led)) : null;
+    const now = state === "toggle" ? (was == null ? null : !was) : state === "on";
+    const title = now == null ? `${name} toggled` : `${name} turned ${onOff(now)}`;
+    let sub = was == null ? "" : `Was ${onOff(was)}.`;
+    if (led === 0) sub += " The heartbeat blink stays off until the hub restarts.";
+    if (was !== null && was === now) return { title: `${name} already ${onOff(now)}`, sub: "Nothing changed." };
+    return {
+      title, sub: sub.trim(),
+      undo: was == null ? null : { cmd: "led", led, state: onOff(was) },
+      undoText: was == null ? "" : `${name} back ${onOff(was)}.`,
+    };
+  });
+});
+
+$("rate").onchange = e => {
+  const to = +e.target.value;
+  act({ cmd: "rate", value: to }, before => {
+    const from = before ? before.rate_hz : null;
+    if (from === to) return { title: `Sample rate already ${to} Hz`, sub: "Nothing changed." };
+    return {
+      title: `Sample rate → ${to} Hz`,
+      sub: from == null ? "" : `Was ${from} Hz.`,
+      undo: from == null ? null : { cmd: "rate", value: from },
+      undoText: from == null ? "" : `Sample rate back to ${from} Hz.`,
+    };
+  });
+};
+
+$("zero").onclick = () => act({ cmd: "zero" }, before => ({
+  title: "Gyro angles zeroed",
+  sub: (before ? `Was X ${fmt(before.ax)}°, Y ${fmt(before.ay)}°, Z ${fmt(before.az)}°. ` : "") +
+       "Hold the board still for half a second while it recalibrates. This one can't be undone.",
+}));
 
 // preload the chart from the SQLite history, then start live polling
 fetch("/cgi-bin/history?n=" + N).then(r => r.json()).then(rows => rows.forEach(push)).catch(() => {}).finally(poll);
