@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIN Gateway</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #1a2230; --line: #2a3546; --text: #e6edf3; --dim: #8b98a9;
+    --x: #ff6b6b; --y: #5ee27a; --z: #5aa9ff; --accent: #ffb000; --ok: #3fb950; --bad: #6e3a3a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0 12px 0 0; }
+  h1 span { color: var(--accent); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--panel); color: var(--dim); font-size: 12px; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+  .pill.on i { background: var(--ok); }
+  .pill.on { color: var(--text); }
+  main { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; padding: 16px 20px; max-width: 1300px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 10px; }
+  canvas { width: 100%; display: block; }
+  .legend { display: flex; gap: 16px; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+  .legend b { font-weight: 600; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-variant-numeric: tabular-nums; }
+  .stats div span { color: var(--dim); display: block; font-size: 12px; }
+  .stats div b { font-size: 18px; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+  .row label { color: var(--dim); width: 90px; }
+  button, select { background: #243044; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.active { background: var(--accent); color: #111; border-color: var(--accent); }
+  #log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font: 12px ui-monospace, monospace; }
+  #log li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  #log .t { color: var(--dim); margin-right: 8px; }
+  #log .src { color: var(--accent); margin-right: 8px; }
+  #msg { color: var(--dim); font-size: 12px; min-height: 1.4em; }
+  .tiltwrap { display: flex; gap: 16px; align-items: center; }
+  .tiltwrap canvas { width: 180px; height: 180px; flex: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LIN <span>Gateway</span></h1>
+  <span class="pill" id="p-gw"><i></i>Gateway</span>
+  <span class="pill" id="p-bridge"><i></i>ESP32 bridge</span>
+  <span class="pill" id="p-hub"><i></i>STM32 hub</span>
+  <span class="pill" id="p-remote"><i></i>ESP32 remote</span>
+  <span class="pill" id="p-rssi">Wi-Fi —</span>
+</header>
+
+<main>
+  <section style="grid-column: 1 / 2">
+    <h2>Angular rate (deg/s) — live from the STM32 gyroscope</h2>
+    <div class="legend">
+      <span style="color:var(--x)">X <b id="gx">—</b></span>
+      <span style="color:var(--y)">Y <b id="gy">—</b></span>
+      <span style="color:var(--z)">Z <b id="gz">—</b></span>
+    </div>
+    <canvas id="chart" height="260"></canvas>
+  </section>
+
+  <section>
+    <h2>Control the hub</h2>
+    <div class="row"><label>LCD screen</label>
+      <button data-mode="0">Graph</button><button data-mode="1">Tilt</button><button data-mode="2">Stats</button>
+    </div>
+    <div class="row"><label>Red LED</label>
+      <button data-led="1" data-state="on">On</button><button data-led="1" data-state="off">Off</button><button data-led="1" data-state="toggle">Toggle</button>
+    </div>
+    <div class="row"><label>Green LED</label>
+      <button data-led="0" data-state="toggle">Toggle</button>
+      <span style="color:var(--dim);font-size:12px">(stops the heartbeat)</span>
+    </div>
+    <div class="row"><label>Sample rate</label>
+      <select id="rate"><option>10</option><option>25</option><option selected>50</option><option>100</option><option>200</option></select>
+      <span style="color:var(--dim)">Hz</span>
+    </div>
+    <div class="row"><label>Gyroscope</label><button id="zero">Zero angles</button></div>
+    <div id="msg"></div>
+  </section>
+
+  <section>
+    <h2>Orientation (integrated)</h2>
+    <div class="tiltwrap">
+      <canvas id="tilt" width="180" height="180"></canvas>
+      <div class="stats" style="grid-template-columns:1fr">
+        <div><span>X angle</span><b id="ax">—</b></div>
+        <div><span>Y angle</span><b id="ay">—</b></div>
+        <div><span>Z (yaw)</span><b id="az">—</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>STM32 FreeRTOS</h2>
+    <div class="stats">
+      <div><span>CPU load</span><b id="cpu">—</b></div>
+      <div><span>Free heap</span><b id="heap">—</b></div>
+      <div><span>Tasks</span><b id="tasks">—</b></div>
+      <div><span>Sample rate</span><b id="rate_hz">—</b></div>
+      <div><span>Hub uptime</span><b id="uptime">—</b></div>
+      <div><span>UART rx / errors</span><b id="rx">—</b></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Event log</h2>
+    <ul id="log"></ul>
+  </section>
+
+  <section>
+    <h2>Linux gateway</h2>
+    <div class="stats">
+      <div><span>Daemon uptime</span><b id="gw_up">—</b></div>
+      <div><span>MQTT messages</span><b id="gw_msgs">—</b></div>
+      <div><span>Rows in SQLite</span><b id="gw_rows">—</b></div>
+      <div><span>Telemetry age</span><b id="gw_age">—</b></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const MODES = ["Graph", "Tilt", "Stats"];
+const N = 300;                        // points kept in the chart (~30 s at 10 Hz)
+const series = { gx: [], gy: [], gz: [] };
+let lastSeq = -1;
+
+function pill(id, on, text) {
+  const el = $(id);
+  el.classList.toggle("on", !!on);
+  if (text !== undefined) el.lastChild.textContent = text;
+}
+const fmt = (v, d = 1) => (v === undefined || v === null) ? "—" : Number(v).toFixed(d);
+const dur = s => s < 60 ? `${s|0}s` : s < 3600 ? `${(s/60)|0}m ${(s%60)|0}s` : `${(s/3600)|0}h ${((s%3600)/60)|0}m`;
+
+function push(t) {
+  for (const k of ["gx", "gy", "gz"]) {
+    series[k].push(t[k]);
+    if (series[k].length > N) series[k].shift();
+  }
+}
+
+function drawChart() {
+  const c = $("chart"), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  let max = 50;
+  for (const k in series) for (const v of series[k]) max = Math.max(max, Math.abs(v));
+  max = Math.ceil(max / 50) * 50;
+  g.strokeStyle = "#2a3546"; g.fillStyle = "#8b98a9"; g.font = "11px system-ui"; g.lineWidth = 1;
+  for (const f of [-1, -0.5, 0, 0.5, 1]) {
+    const y = h / 2 - f * (h / 2 - 8);
+    g.beginPath(); g.moveTo(34, y); g.lineTo(w, y); g.stroke();
+    g.fillText(String(f * max), 0, y + 4);
+  }
+  const colors = { gx: "#ff6b6b", gy: "#5ee27a", gz: "#5aa9ff" };
+  for (const k in series) {
+    const s = series[k];
+    g.strokeStyle = colors[k]; g.lineWidth = 1.6; g.beginPath();
+    s.forEach((v, i) => {
+      const x = 34 + (i / (N - 1)) * (w - 34);
+      const y = h / 2 - (v / max) * (h / 2 - 8);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.stroke();
+  }
+}
+
+function drawTilt(ax, ay, az) {
+  const g = $("tilt").getContext("2d"), cx = 90, cy = 90, r = 80;
+  g.clearRect(0, 0, 180, 180);
+  g.strokeStyle = "#2a3546"; g.lineWidth = 1;
+  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+  g.beginPath(); g.arc(cx, cy, r / 2, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r); g.stroke();
+  const a = az * Math.PI / 180;
+  g.strokeStyle = "#ffb000"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(a) * (r - 4), cy - Math.cos(a) * (r - 4)); g.stroke();
+  let dx = ay * 1.6, dy = -ax * 1.6;
+  const d = Math.hypot(dx, dy), lim = r - 10;
+  if (d > lim) { dx *= lim / d; dy *= lim / d; }
+  g.fillStyle = "#5ee27a"; g.beginPath(); g.arc(cx + dx, cy + dy, 9, 0, 7); g.fill();
+}
+
+function renderLog(events) {
+  $("log").innerHTML = "";
+  for (const e of events) {
+    const li = document.createElement("li");
+    const t = new Date(e.ts * 1000).toLocaleTimeString();
+    const d = e.data, text = d.kind ? `${d.kind}` : d.action ? `${d.action} (pad GPIO${d.pad})` : d.cmd ? `command: ${JSON.stringify(d)}` : JSON.stringify(d);
+    li.innerHTML = `<span class="t">${t}</span><span class="src">${e.source}</span>`;
+    li.appendChild(document.createTextNode(text));
+    $("log").appendChild(li);
+  }
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/cgi-bin/latest", { cache: "no-store" });
+    const s = await r.json();
+    const t = s.telemetry, b = s.bridge, gw = s.gateway;
+    const hubFresh = gw && gw.telemetry_age_ms >= 0 && gw.telemetry_age_ms < 2000;
+
+    pill("p-gw", gw && gw.mqtt);
+    pill("p-bridge", b && b.online);
+    pill("p-hub", hubFresh);
+    pill("p-remote", b && b.online && b.remote);
+    $("p-rssi").textContent = b && b.online ? `Wi-Fi ${b.rssi} dBm · ch ${b.channel}` : "Wi-Fi —";
+
+    if (t && hubFresh && t.seq !== lastSeq) {
+      lastSeq = t.seq;
+      push(t);
+      $("gx").textContent = fmt(t.gx); $("gy").textContent = fmt(t.gy); $("gz").textContent = fmt(t.gz);
+      $("ax").textContent = fmt(t.ax) + "°"; $("ay").textContent = fmt(t.ay) + "°"; $("az").textContent = fmt(t.az) + "°";
+      $("cpu").textContent = t.cpu + " %";
+      $("heap").textContent = (t.heap / 1024).toFixed(1) + " KB";
+      $("tasks").textContent = t.tasks;
+      $("rate_hz").textContent = t.rate_hz + " Hz";
+      $("uptime").textContent = dur(t.uptime_ms / 1000);
+      $("rx").textContent = `${t.rx_frames} / ${t.rx_errors}`;
+      document.querySelectorAll("[data-mode]").forEach(el => el.classList.toggle("active", +el.dataset.mode === t.mode));
+      if (document.activeElement !== $("rate")) $("rate").value = String(t.rate_hz);
+      drawTilt(t.ax, t.ay, t.az);
+    }
+    if (gw) {
+      $("gw_up").textContent = dur(gw.uptime_s);
+      $("gw_msgs").textContent = gw.messages;
+      $("gw_rows").textContent = gw.rows;
+      $("gw_age").textContent = gw.telemetry_age_ms < 0 ? "never" : gw.telemetry_age_ms < 2000 ? "live" : dur(gw.telemetry_age_ms / 1000) + " ago";
+    }
+    renderLog(s.events || []);
+    drawChart();
+  } catch (e) {
+    pill("p-gw", false);
+  }
+  setTimeout(poll, 120);
+}
+
+async function send(params) {
+  const q = new URLSearchParams(params).toString();
+  try {
+    const r = await (await fetch("/cgi-bin/cmd?" + q, { cache: "no-store" })).json();
+    $("msg").textContent = r.ok ? "sent " + JSON.stringify(r.sent) : "error: " + r.error;
+  } catch (e) { $("msg").textContent = "gateway not reachable"; }
+}
+
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => send({ cmd: "mode", value: b.dataset.mode }));
+document.querySelectorAll("[data-led]").forEach(b => b.onclick = () => send({ cmd: "led", led: b.dataset.led, state: b.dataset.state }));
+$("rate").onchange = e => send({ cmd: "rate", value: e.target.value });
+$("zero").onclick = () => send({ cmd: "zero" });
+
+// preload the chart from the SQLite history, then start live polling
+fetch("/cgi-bin/history?n=" + N).then(r => r.json()).then(rows => rows.forEach(push)).catch(() => {}).finally(poll);
+window.onresize = drawChart;
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+#!/bin/sh
+# GET /cgi-bin/history?n=300 -> the last n telemetry rows from SQLite, oldest first
+printf "Content-Type: application/json\r\n"
+printf "Cache-Control: no-store\r\n"
+printf "\r\n"
+n=$(echo "$QUERY_STRING" | sed -n 's/.*n=\([0-9][0-9]*\).*/\1/p')
+[ -z "$n" ] && n=300
+[ "$n" -gt 5000 ] && n=5000
+out=$(sqlite3 -json /var/lib/lin/telemetry.db \
+  "SELECT ts,gx,gy,gz,ax,ay,az,cpu FROM (SELECT * FROM telemetry ORDER BY id DESC LIMIT $n) ORDER BY id;" 2>/dev/null)
+[ -z "$out" ] && out="[]"
+echo "$out"

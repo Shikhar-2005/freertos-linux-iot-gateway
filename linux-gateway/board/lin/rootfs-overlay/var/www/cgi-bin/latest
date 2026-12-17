@@ -1,0 +1,7 @@
+#!/bin/sh
+# GET /cgi-bin/latest -> everything the dashboard needs in one JSON object
+# (written 10x per second by telemetryd)
+printf "Content-Type: application/json\r\n"
+printf "Cache-Control: no-store\r\n"
+printf "\r\n"
+cat /tmp/lin/latest.json 2>/dev/null || echo '{"telemetry":null,"bridge":null,"events":[],"gateway":null}'

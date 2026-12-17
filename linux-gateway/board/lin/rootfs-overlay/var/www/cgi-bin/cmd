@@ -1,0 +1,41 @@
+#!/bin/sh
+# GET /cgi-bin/cmd?cmd=...  -> publish a command to the hub via MQTT topic lin/cmd
+#   cmd=rate&value=100     cmd=mode&value=next|0|1|2
+#   cmd=led&led=0|1&state=on|off|toggle     cmd=zero
+# Every parameter is checked against a whitelist: never pass web input straight to a shell.
+printf "Content-Type: application/json\r\n"
+printf "\r\n"
+
+get() { echo "$QUERY_STRING" | tr '&' '\n' | sed -n "s/^$1=//p" | head -n 1; }
+bad() { echo "{\"ok\":false,\"error\":\"$1\"}"; exit 0; }
+
+cmd=$(get cmd)
+case "$cmd" in
+rate)
+    v=$(get value)
+    case "$v" in ''|*[!0-9]*) bad "value must be a number";; esac
+    [ "$v" -ge 1 ] && [ "$v" -le 200 ] || bad "rate must be 1..200"
+    msg="{\"cmd\":\"rate\",\"value\":$v}" ;;
+mode)
+    v=$(get value)
+    case "$v" in
+        next) msg='{"cmd":"mode","value":"next"}' ;;
+        0|1|2) msg="{\"cmd\":\"mode\",\"value\":$v}" ;;
+        *) bad "mode must be next, 0, 1 or 2" ;;
+    esac ;;
+led)
+    l=$(get led); s=$(get state)
+    case "$l" in 0|1) ;; *) bad "led must be 0 or 1";; esac
+    case "$s" in on|off|toggle) ;; *) bad "state must be on, off or toggle";; esac
+    msg="{\"cmd\":\"led\",\"led\":$l,\"state\":\"$s\"}" ;;
+zero)
+    msg='{"cmd":"zero"}' ;;
+*)
+    bad "unknown cmd" ;;
+esac
+
+if mosquitto_pub -h 127.0.0.1 -t lin/cmd -q 1 -m "$msg" 2>/dev/null; then
+    echo "{\"ok\":true,\"sent\":$msg}"
+else
+    bad "broker not reachable"
+fi
