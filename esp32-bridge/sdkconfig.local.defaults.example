@@ -1,0 +1,6 @@
+# Copy this file to sdkconfig.local.defaults and fill in your Wi-Fi.
+# (sdkconfig.local.defaults is ignored by git, so your password stays private.)
+CONFIG_LIN_WIFI_SSID="your-wifi-name"
+CONFIG_LIN_WIFI_PASSWORD="your-wifi-password"
+# IP address of the Windows PC that runs QEMU, port 1883
+CONFIG_LIN_MQTT_URI="mqtt://192.168.1.100:1883"

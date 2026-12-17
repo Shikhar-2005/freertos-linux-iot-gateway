@@ -1,0 +1,29 @@
+menu "LIN bridge configuration"
+
+    config LIN_WIFI_SSID
+        string "Wi-Fi network name (SSID)"
+        default "CHANGE_ME"
+
+    config LIN_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default "CHANGE_ME"
+
+    config LIN_MQTT_URI
+        string "MQTT broker URI (the Linux gateway)"
+        default "mqtt://192.168.1.100:1883"
+        help
+            Address of the PC running the QEMU Linux gateway, port 1883.
+
+    config LIN_UART_TX_GPIO
+        int "UART TX pin (goes to STM32 PD2)"
+        default 17
+
+    config LIN_UART_RX_GPIO
+        int "UART RX pin (comes from STM32 PC12)"
+        default 16
+
+    config LIN_STATUS_LED_GPIO
+        int "Status LED pin"
+        default 2
+
+endmenu
