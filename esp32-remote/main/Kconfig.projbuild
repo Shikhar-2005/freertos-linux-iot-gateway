@@ -1,0 +1,12 @@
+menu "LIN remote configuration"
+    config LIN_STATUS_LED_GPIO
+        int "Status LED pin"
+        default 2
+    config LIN_TOUCH_THRESHOLD_PERCENT
+        int "Touch threshold (% of the untouched reading)"
+        range 30 95
+        default 70
+        help
+            A pad counts as touched when its reading drops below this
+            percentage of the value measured at start-up.
+endmenu
