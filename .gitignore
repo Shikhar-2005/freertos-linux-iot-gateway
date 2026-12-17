@@ -1,0 +1,14 @@
+# build outputs
+stm32-hub/build/
+esp32-*/build/
+esp32-*/sdkconfig
+esp32-*/sdkconfig.old
+esp32-*/managed_components/
+linux-gateway/images/
+# your Wi-Fi password lives here - never commit it
+esp32-bridge/sdkconfig.local.defaults
+
+# private project notes - never commit
+PROJECT_GUIDE.md
+PROJECT_GUIDE.pdf
+linux-gateway/build.log

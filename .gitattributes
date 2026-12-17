@@ -1,0 +1,5 @@
+# Keep Unix line endings everywhere (shell scripts, init scripts and CGI run on Linux),
+# except PowerShell scripts, which are Windows-only.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
