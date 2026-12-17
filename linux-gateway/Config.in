@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_LIN_PATH/package/telemetryd/Config.in"

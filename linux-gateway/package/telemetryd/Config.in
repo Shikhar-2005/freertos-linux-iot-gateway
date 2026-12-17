@@ -1,0 +1,7 @@
+config BR2_PACKAGE_TELEMETRYD
+	bool "telemetryd"
+	select BR2_PACKAGE_MOSQUITTO
+	select BR2_PACKAGE_SQLITE
+	help
+	  LIN gateway daemon: logs MQTT telemetry from the ESP32 bridge
+	  into SQLite and feeds the web dashboard.

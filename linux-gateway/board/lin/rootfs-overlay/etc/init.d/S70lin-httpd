@@ -1,0 +1,21 @@
+#!/bin/sh
+# Start/stop the dashboard web server (busybox httpd, port 80, CGI in /var/www/cgi-bin).
+PIDFILE=/var/run/lin-httpd.pid
+
+case "$1" in
+start)
+    printf "Starting dashboard httpd: "
+    start-stop-daemon -S -q -b -m -p $PIDFILE -x /usr/sbin/httpd -- -f -p 80 -h /var/www && echo OK || echo FAIL
+    ;;
+stop)
+    printf "Stopping dashboard httpd: "
+    start-stop-daemon -K -q -p $PIDFILE && echo OK || echo FAIL
+    rm -f $PIDFILE
+    ;;
+restart)
+    "$0" stop; sleep 1; "$0" start
+    ;;
+*)
+    echo "Usage: $0 {start|stop|restart}"; exit 1
+    ;;
+esac
